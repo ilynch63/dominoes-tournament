@@ -9,7 +9,7 @@ function validate(data){
   if(typeof event.id!=='string'||!event.id||dates.has(event.id)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(event.date)||!TYPES.includes(event.type)||typeof event.description!=='string'||!Array.isArray(event.games))throw Error('Invalid or duplicate domino date.');
   dates.add(event.id);const games=new Set();
   for(const game of event.games){
-   if(typeof game.id!=='string'||!game.id||games.has(game.id)||!Array.isArray(game.team1)||game.team1.length!==2||!Array.isArray(game.team2)||game.team2.length!==2||[...game.team1,...game.team2].some(id=>typeof id!=='string')||![game.score1,game.score2].every(score=>score===null||(Number.isInteger(score)&&score>=0&&score<=1000000)))throw Error('Invalid game in '+event.date+'.');
+   if(typeof game.id!=='string'||!game.id||games.has(game.id)||!Array.isArray(game.team1)||game.team1.length!==2||!Array.isArray(game.team2)||game.team2.length!==2||[...game.team1,...game.team2].some(id=>typeof id!=='string')||![game.score1,game.score2].every(score=>score===null||(Number.isInteger(score)&&score>=0&&score<=200)))throw Error('Invalid game in '+event.date+'.');
    games.add(game.id);
   }
  }

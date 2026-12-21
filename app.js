@@ -1,7 +1,7 @@
 'use strict';
 window.playerDirectory=(window.playerDirectory??[]).map(person=>({...person,showInStatistics:person.showInStatistics!==false}));
-const D=Domino,KEY='domino-tournament-v2',isTV=new URLSearchParams(location.search).has('tv'),moduleFromLocation=()=>{const selected=new URLSearchParams(location.search).get('module');return ['tournament','date','statistics','players'].includes(selected)?selected:'statistics';};
-let activeModule=isTV?'tournament':moduleFromLocation();
+const D=Domino,KEY='domino-tournament-v2',isTV=new URLSearchParams(location.search).has('tv'),moduleFromLocation=()=>{const selected=new URLSearchParams(location.search).get('module');return ['tournament','date','statistics','players','performers'].includes(selected)?selected:'statistics';};
+let activeModule=isTV&&new URLSearchParams(location.search).get('module')===null?'tournament':moduleFromLocation();
 let dateStore=DominoDates.load(),openDateIds=new Set();
 {
  const sourceEvents=JSON.parse(document.getElementById('historySeed').textContent).events;
@@ -36,7 +36,7 @@ function importArchivedTournament(event){
  const marker='domino-tournament-seed-aloha-2026-10-03',defaultRoster=window.playerDirectory.map(person=>person.firstName),isBlankDefault=state.rounds.length===0&&!state.playoffs&&state.title==='Endless Bonchones -- Domino'&&state.players.length>=defaultRoster.length-2&&state.players.every(name=>defaultRoster.includes(name));
  if(!loadError&&isBlankDefault&&!localStorage.getItem(marker))try{const event=JSON.parse(document.getElementById('historySeed').textContent).events.find(item=>item.id==='aloha-2026-10-03');if(event){state=importArchivedTournament(event);view='playoffs';roundIndex=nextRound();localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(marker,event.id);}}catch(error){console.error('Could not import archived tournament:',error);}
 }
-function navigateModule(next){if(!['tournament','date','statistics','players'].includes(next)||next===activeModule)return;activeModule=next;const url=new URL(location.href);url.pathname=url.pathname.replace(/(?:Domino-Night|statistics)\.html$/,'Domino-Night.html');if(next==='tournament')url.searchParams.delete('module');else url.searchParams.set('module',next);history.pushState({module:next},'',url.href);render();}
+function navigateModule(next){if(!['tournament','date','statistics','players','performers'].includes(next)||next===activeModule)return;activeModule=next;const url=new URL(location.href);url.pathname=url.pathname.replace(/(?:Domino-Night|statistics)\.html$/,'Domino-Night.html');if(next==='tournament')url.searchParams.delete('module');else url.searchParams.set('module',next);history.pushState({module:next},'',url.href);render();}
 window.addEventListener('popstate',()=>{if(!isTV){activeModule=moduleFromLocation();render();}});
 let channel;try{channel=new BroadcastChannel(KEY);}catch{}
 function tell(t){$('toast').textContent=t;clearTimeout(tell.timer);tell.timer=setTimeout(()=>$('toast').textContent='',6500);}
@@ -195,17 +195,18 @@ function render(){
  document.body.classList.toggle('tv',isTV);$('eventTitle').textContent='Endless Bonchones -- Domino';
  if(isTV&&!$('tvStage')){const stage=document.createElement('div');stage.id='tvStage';const header=document.querySelector('body>header'),shell=document.querySelector('body>.shell');document.body.insertBefore(stage,header);stage.append(header,shell);}
 
- $('headerActions').innerHTML=isTV?'<button id="fullscreen">Full screen</button><button id="tvToggle">Switch view</button>':['date','players'].includes(activeModule)?'':'<button id="tvOpen">Open TV display ↗</button><button id="export">Export backup</button><button id="import">Restore backup</button><input id="file" type="file" accept=".json,application/json" hidden>';
- $('moduleNav').innerHTML=isTV?'':[['players','Players'],['date','Games'],['statistics','Statistics'],['tournament','Tournament']].map(([id,name])=>`<button type="button" data-module="${id}" class="${activeModule===id?'active':''}" aria-pressed="${activeModule===id}">${name}</button>`).join('');
+ $('headerActions').innerHTML=isTV?'<button id="fullscreen">Full screen</button><button id="tvToggle">Switch view</button>':'<button id="tvOpen">Open TV display ↗</button><button id="export">Export backup</button><button id="import">Restore backup</button><input id="file" type="file" accept=".json,application/json" hidden>';
+ $('moduleNav').innerHTML=isTV?'':[['players','Players'],['date','Games'],['statistics','Statistics'],['performers','Top Performers'],['tournament','Tournament']].map(([id,name])=>`<button type="button" data-module="${id}" class="${activeModule===id?'active':''}" aria-pressed="${activeModule===id}">${name}</button>`).join('');
  document.querySelectorAll('[data-module]').forEach(b=>b.onclick=()=>navigateModule(b.dataset.module));
  $('nav').innerHTML=isTV||activeModule!=='tournament'?'':[['registration','Players'],['rounds','Qualifying rounds'],['standings','Standings'],['playoffs','Playoffs'],['rules','Rules & help']].map(([id,name])=>`<button data-view="${id}" class="${view===id?'active':''}">${name}</button>`).join('')+`<span class="status">${saveOK?'Saved on this browser':'Storage needs attention'}${state.updated?' · '+new Date(state.updated).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):''}</span>`;
  $('footer').textContent=['date','players'].includes(activeModule)?'':isTV?'Live display · Updates from the organizer tab on this computer · '+(state.updated?'Last saved '+new Date(state.updated).toLocaleTimeString():'Waiting for registration'):'Works offline on this computer. Keep one organizer tab open. Export backups after each round. The TV view follows this browser; it is not a remote scoring link.';
- if(isTV){renderTV();$('fullscreen').onclick=toggleFullscreen;$('tvToggle').onclick=()=>{tvMode=tvMode==='auto'?'standings':'auto';renderTV();};return;}
+ if(isTV){$('fullscreen').onclick=toggleFullscreen;$('tvToggle').hidden=activeModule!=='tournament';$('tvToggle').onclick=()=>{tvMode=tvMode==='auto'?'standings':'auto';if(activeModule==='tournament')renderTV();};if(activeModule==='performers'){$('main').innerHTML=performersView();$('performerQuarter')?.closest('label')?.remove();}else if(activeModule==='statistics'){$('main').innerHTML=historyStatsTable(historySummary);}else if(activeModule==='date'){$('main').innerHTML=dominoDatesView();$('main').querySelectorAll('input,select,button').forEach(el=>el.disabled=true);}else if(activeModule==='players'){$('main').innerHTML=playersView();$('main').querySelectorAll('input,select,button').forEach(el=>el.disabled=true);}else renderTV();return;}
+ if(activeModule==='performers'){$('main').innerHTML=performersView();bindPerformers();return;}
  if(activeModule==='date'){$('main').innerHTML=dominoDatesView();bindDominoDates();return;}
  if(activeModule==='players'){$('main').innerHTML=playersView();bindPlayerDirectory();return;}
  $('main').innerHTML=activeModule==='statistics'?historyView():loadError?'<div class="notice"><b>The saved event could not be loaded.</b> Your stored data has not been overwritten. Restore a backup, or start a new event below.</div><button id="recoverNew" class="danger">Start a new event</button>':stats()+extensionNotice()+({registration:registration,rounds:roundsView,standings:standingsView,playoffs:playoffsView,rules:rulesView}[view]());
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render();});
- $('tvOpen').onclick=()=>{const url=new URL(location.href);url.searchParams.set('tv','1');const popup=window.open(url.href,'domino-tv');if(!popup)tell('Allow this browser’s popup to open the TV display, or open this address in a new tab with ?tv=1 added.');};$('export').onclick=backup;$('import').onclick=()=>$('file').click();$('file').onchange=restore;
+ bindSharedActions();
  if(activeModule==='statistics'){bindHistory();return;}
  if(loadError){$('recoverNew').onclick=async()=>{if(await ask('Start a new event?','The unreadable saved event will be replaced. Restore a backup instead if you need those results.','Replace saved event')){loadError=false;save();render();}};return;}
  bind();
@@ -306,9 +307,9 @@ async function saveScore(id){const target=id==='f'?120:100;const aText=$(id+'-0'
  if(parts[0]==='p'&&(state.playoffs.semis[Math.floor(Number(parts[1])/2)]?.score||state.playoffs.final?.score)){if(!await ask('Clear later playoff results?','Changing this quarterfinal rebuilds its semifinal and the final. Their saved results will be cleared; the other semifinal is kept.','Update quarterfinal'))return;backup();}
  m.score=[a,b];if(id==='f')m.target=120;if(parts[0]==='p')D.syncQuarter(state.playoffs,Number(parts[1]));if(parts[0]==='s')D.syncFinal(state.playoffs);save();render();tell('Result saved. Tournament standings, Games, and statistics updated.');}
 async function restore(e){const file=e.target.files[0];if(!file)return;try{if(file.size>1000000)throw Error('Backup file is too large.');const parsed=D.validate(JSON.parse(await file.text()));if(await ask('Restore this event?',`Load “${parsed.title}” with ${parsed.players.length} players? This replaces the event in this browser. Export the current event first if needed.`,'Restore event')){if(!loadError)backup();state=parsed;if(!Array.isArray(state.playerIds))state.playerIds=playerIdsForNames(state.players);loadError=false;save();view=state.rounds.length?'rounds':'registration';roundIndex=0;render();tell('Backup restored.');}}catch(err){tell('Could not restore: '+err.message);}}
-if(isTV){setInterval(()=>{if(tvMode==='standings'||!state.rounds.length)return;tvPage=(tvPage+1)%Math.ceil(state.players.length/tvPageSize());renderTV();},12000);window.addEventListener('resize',()=>renderTV());document.addEventListener('fullscreenchange',()=>renderTV());document.fonts?.ready.then(fitTV);}
+if(isTV&&activeModule==='tournament'){setInterval(()=>{if(tvMode==='standings'||!state.rounds.length)return;tvPage=(tvPage+1)%Math.ceil(state.players.length/tvPageSize());renderTV();},12000);window.addEventListener('resize',()=>renderTV());document.addEventListener('fullscreenchange',()=>renderTV());document.fonts?.ready.then(fitTV);}
 syncHistoryDirectory(true);
 if(!isTV&&syncTournamentGamesToDate()){try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}}
 syncHistoryDirectory(true);
 render();
-refreshHistory().then(()=>{if(activeModule==='statistics')render();});
+refreshHistory().then(()=>{if(['statistics','performers'].includes(activeModule))render();});

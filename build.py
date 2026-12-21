@@ -20,6 +20,8 @@ template=template.replace('/* HISTORY_DATA */',json.dumps(data,ensure_ascii=True
 template=template.replace('/* DATE_DATA */',json.dumps(date_data,ensure_ascii=True).replace('<','\\u003c'))
 template=template.replace('/* GAMES_ENTRY */',(p/'games-entry.js').read_text(encoding='utf-8'))
 template=template.replace('/* PLAYERS_ENTRY */',(p/'players-entry.js').read_text(encoding='utf-8'))
+template=template.replace('/* SHARED_ACTIONS */',(p/'shared-actions.js').read_text(encoding='utf-8'))
+template=template.replace('/* PERFORMERS */',(p/'performers.js').read_text(encoding='utf-8'))
 template=template.replace('/* APP_SCRIPT */',(p/'app.js').read_text(encoding='utf-8'))
 template=template.replace('/* DATE_CORE */',(p/'date-core.js').read_text(encoding='utf-8'))
 (p/'Domino-Night.html').write_text(template,encoding='utf-8')
